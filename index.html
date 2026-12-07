@@ -1479,7 +1479,7 @@ function applyRole(){
   const ub=document.getElementById('authUsersBtn'); if(ub)ub.style.display=(ROLE==='admin')?'block':'none';
   const dbn=document.getElementById('delBtn'); if(dbn)dbn.style.display='block';  // deleted list visible to all; Restore is gated to admins inside
 }
-let pollStarted=false;
+let pollStarted=false, dataLoaded=false, dataLoading=false;
 async function afterLogin(user){
   USER=user;
   let st='none', prof=null;
@@ -1489,12 +1489,15 @@ async function afterLogin(user){
     const msg=document.getElementById('authPendingMsg'); if(msg)msg.textContent=(st==='pending')?"Your account is awaiting admin approval. You'll be able to sign in once an admin approves you.":'Your account is not authorized. Please contact an admin.';
     hideLoading(); showGate(); authShow('authPendingBox'); return; }
   hideGate(); const b=document.getElementById('authBar'); if(b)b.style.display='flex'; applyRole();
+  if(dataLoaded||dataLoading){ return; }   // already loaded this page-session: don't reload or flash the spinner on token-refresh / tab-focus auth events
+  dataLoading=true;
   showLoading();
   await clogLoad();
   const dbok = await loadFromDB();
   if(!dbok){ await ovrLoad(); applyOverrides(); G=recomputeGroups(); }
   renderSummary(); renderBands(); renderKw(true); renderHighlights();
   hideLoading();
+  dataLoading=false; dataLoaded=true;
   if(!pollStarted){pollStarted=true;setInterval(async()=>{if(USER){await clogLoad();renderKw(false);}},20000);}
 }
 function wireAuthUI(){
@@ -1565,7 +1568,7 @@ async function authInit(){
   if(session&&session.user){await afterLogin(session.user);} else {hideLoading();showGate();}
   sb.auth.onAuthStateChange((_e,s)=>{
     if(_e==='PASSWORD_RECOVERY'){ hideLoading(); showGate(); authShow('authResetBox'); return; }
-    if(s&&s.user){afterLogin(s.user);} else {USER=null;ROLE='viewer';document.body.dataset.role='viewer';const b=document.getElementById('authBar');if(b)b.style.display='none';hideLoading();showGate();authShow('authLoginBox');} });
+    if(s&&s.user){afterLogin(s.user);} else {USER=null;ROLE='viewer';document.body.dataset.role='viewer';const b=document.getElementById('authBar');if(b)b.style.display='none';dataLoaded=false;dataLoading=false;hideLoading();showGate();authShow('authLoginBox');} });
 }
 
 renderSummary();renderBands();authInit();
