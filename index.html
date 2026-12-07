@@ -303,6 +303,11 @@ body[data-role="editor"] .dashbtn,body[data-role="admin"] .dashbtn{display:inlin
     <div class="authbtns"><button id="authSetPass" class="bsave">Update password</button></div>
   </div>
 </div></div>
+<div id="loadingOverlay" style="position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:var(--bg,#f5f7fa)">
+  <div style="width:44px;height:44px;border:4px solid #d7deea;border-top-color:#2f7de1;border-radius:50%;animation:emrspin .8s linear infinite"></div>
+  <div style="color:#5a6b86;font-weight:600;font-size:14px">Loading latest data…</div>
+</div>
+<style>@keyframes emrspin{to{transform:rotate(360deg)}}</style>
 <div id="editModal"><div class="umcard" style="width:620px">
   <div class="umhead"><b id="editTitle"></b> <button id="editClose">&times;</button></div>
   <div id="editMeta" class="umdesc"></div>
@@ -1459,6 +1464,8 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
 // ================= Auth (login / roles / users) =================
 function showGate(){const g=document.getElementById('authGate');if(g)g.style.display='flex';}
 function hideGate(){const g=document.getElementById('authGate');if(g)g.style.display='none';}
+function showLoading(){const e=document.getElementById('loadingOverlay');if(e)e.style.display='flex';}
+function hideLoading(){const e=document.getElementById('loadingOverlay');if(e)e.style.display='none';}
 function authShow(box){['authLoginBox','authSignupBox','authPendingBox','authResetBox'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=(id===box)?'block':'none';});}
 function applyRole(){
   document.body.dataset.role=ROLE;
@@ -1480,12 +1487,14 @@ async function afterLogin(user){
   if(prof){ROLE=prof.role||'viewer';st=prof.status||'approved';MYNAME=prof.name||'';}else{ROLE='viewer';st='none';MYNAME='';}
   if(st!=='approved'){ document.body.dataset.role='viewer'; const ab=document.getElementById('authBar'); if(ab)ab.style.display='none';
     const msg=document.getElementById('authPendingMsg'); if(msg)msg.textContent=(st==='pending')?"Your account is awaiting admin approval. You'll be able to sign in once an admin approves you.":'Your account is not authorized. Please contact an admin.';
-    showGate(); authShow('authPendingBox'); return; }
+    hideLoading(); showGate(); authShow('authPendingBox'); return; }
   hideGate(); const b=document.getElementById('authBar'); if(b)b.style.display='flex'; applyRole();
+  showLoading();
   await clogLoad();
   const dbok = await loadFromDB();
   if(!dbok){ await ovrLoad(); applyOverrides(); G=recomputeGroups(); }
   renderSummary(); renderBands(); renderKw(true); renderHighlights();
+  hideLoading();
   if(!pollStarted){pollStarted=true;setInterval(async()=>{if(USER){await clogLoad();renderKw(false);}},20000);}
 }
 function wireAuthUI(){
@@ -1548,15 +1557,15 @@ async function openUsers(){
 }
 async function authInit(){
   const badge=document.getElementById('syncBadge');
-  if(PUBLIC){ document.body.dataset.role='public'; if(badge){badge.textContent='Live';badge.className='syncbadge sync-shared';} const ok=await loadFromDB(); if(!ok){G=recomputeGroups();} await annLoad(); renderSummary(); renderBands(); renderKw(true); renderHighlights(); return; }
+  if(PUBLIC){ document.body.dataset.role='public'; if(badge){badge.textContent='Live';badge.className='syncbadge sync-shared';} const ok=await loadFromDB(); if(!ok){G=recomputeGroups();} await annLoad(); renderSummary(); renderBands(); renderKw(true); renderHighlights(); hideLoading(); return; }
   wireAuthUI();
-  if(!sb){ if(badge){badge.textContent='Local';badge.className='syncbadge sync-local';} document.body.dataset.role='admin'; await annLoad(); renderKw(true); return; }
+  if(!sb){ if(badge){badge.textContent='Local';badge.className='syncbadge sync-local';} document.body.dataset.role='admin'; await annLoad(); renderKw(true); hideLoading(); return; }
   if(badge){badge.textContent='Shared';badge.className='syncbadge sync-shared';}
   const {data:{session}}=await sb.auth.getSession();
-  if(session&&session.user){await afterLogin(session.user);} else {showGate();}
+  if(session&&session.user){await afterLogin(session.user);} else {hideLoading();showGate();}
   sb.auth.onAuthStateChange((_e,s)=>{
-    if(_e==='PASSWORD_RECOVERY'){ showGate(); authShow('authResetBox'); return; }
-    if(s&&s.user){afterLogin(s.user);} else {USER=null;ROLE='viewer';document.body.dataset.role='viewer';const b=document.getElementById('authBar');if(b)b.style.display='none';showGate();authShow('authLoginBox');} });
+    if(_e==='PASSWORD_RECOVERY'){ hideLoading(); showGate(); authShow('authResetBox'); return; }
+    if(s&&s.user){afterLogin(s.user);} else {USER=null;ROLE='viewer';document.body.dataset.role='viewer';const b=document.getElementById('authBar');if(b)b.style.display='none';hideLoading();showGate();authShow('authLoginBox');} });
 }
 
 renderSummary();renderBands();authInit();
